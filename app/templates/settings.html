@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block heading %}Printer Settings{% endblock %}
+{% block content %}
+<div class="page-title">
+  <h1>Printer settings</h1>
+  <p>Review and test the configured network printer. To change the address, update your <code>.env</code> file and restart the container.</p>
+</div>
+
+<div style="display:grid;grid-template-columns:2fr 1fr;gap:32px">
+  <section class="section">
+    <div class="section-head">
+      <div class="section-head-info">
+        <h2 class="section-head-title">Network printer</h2>
+        <p class="section-head-desc">Active CUPS destination</p>
+      </div>
+      <span class="badge {% if status.online %}success{% else %}danger{% endif %}">
+        {{ 'Available' if status.online else 'Unavailable' }}
+      </span>
+    </div>
+    <div class="section-body">
+      <div class="form-group">
+        <label class="form-label">Printer name</label>
+        <input class="form-control" value="{{ printer_name }}" readonly>
+      </div>
+      <div style="display:grid;grid-template-columns:2fr 1fr;gap:16px;margin-bottom:16px">
+        <div class="form-group">
+          <label class="form-label">IP address</label>
+          <input class="form-control" value="{{ host }}" readonly>
+        </div>
+        <div class="form-group">
+          <label class="form-label">TCP port</label>
+          <input class="form-control" value="{{ port }}" readonly>
+        </div>
+      </div>
+      <div style="padding:12px;background:var(--surface-alt);border-radius:var(--radius);border:1px solid var(--line);font-size:.875rem;margin-bottom:16px;line-height:1.6">
+        <strong style="color:var(--ink)">To change the printer:</strong><br>
+        Update <code style="background:#fff;padding:2px 4px;border-radius:4px">PRINTER_HOST</code>, <code style="background:#fff;padding:2px 4px;border-radius:4px">PRINTER_PORT</code> and optionally <code style="background:#fff;padding:2px 4px;border-radius:4px">PRINTER_MODEL</code> in your <code style="background:#fff;padding:2px 4px;border-radius:4px">.env</code> file, then run <code style="background:#fff;padding:2px 4px;border-radius:4px">docker compose up -d --build</code>.
+      </div>
+      <form method="post" action="/settings/test">
+        <button type="submit" class="btn btn-primary">
+          <svg fill="currentColor" viewBox="0 0 24 24" style="width:16px;height:16px"><path d="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z"/></svg>
+          <span>Test TCP connection</span>
+        </button>
+      </form>
+      {% if request.query_params.get('test') == 'ok' %}
+      <div class="alert success" style="margin-top:16px">
+        <strong>✓ Connection successful</strong> · The printer is reachable on the network.
+      </div>
+      {% elif request.query_params.get('test') == 'failed' %}
+      <div class="alert error" style="margin-top:16px">
+        <strong>✗ Connection failed</strong> · Check routing, firewall rules and printer address.
+      </div>
+      {% endif %}
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="section-head">
+      <div class="section-head-info">
+        <h2 class="section-head-title">CUPS status</h2>
+        <p class="section-head-desc">Print scheduler diagnostics</p>
+      </div>
+    </div>
+    <div class="section-body">
+      <pre style="background:var(--surface-alt);border:1px solid var(--line);border-radius:var(--radius);padding:12px;font-size:.8125rem;overflow-x:auto;line-height:1.5">{{ status.details or 'No status returned' }}</pre>
+      <p style="font-size:.8125rem;color:var(--muted);margin-top:16px">This application does not expose the CUPS administration interface publicly.</p>
+    </div>
+  </section>
+</div>
+{% endblock %}

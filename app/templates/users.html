@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% block heading %}User Management{% endblock %}
+{% block content %}
+<div class="page-title">
+  <h1>User management</h1>
+  <p>Create accounts and assign application roles. Users can only access their own documents and jobs.</p>
+</div>
+
+<div style="display:grid;grid-template-columns:1fr 2fr;gap:32px">
+  <section class="section">
+    <div class="section-head">
+      <div class="section-head-info">
+        <h2 class="section-head-title">Create user</h2>
+        <p class="section-head-desc">New account</p>
+      </div>
+    </div>
+    <div class="section-body">
+      <form method="post" action="/admin/users" style="display:flex;flex-direction:column;gap:16px">
+        <div class="form-group">
+          <label class="form-label">Username</label>
+          <input class="form-control" name="username" minlength="3" maxlength="80" pattern="[A-Za-z0-9_.-]+" required>
+          <div class="form-hint">3-80 characters, alphanumeric and ._-</div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Password</label>
+          <input class="form-control" type="password" name="password" minlength="10" required>
+          <div class="form-hint">At least 10 characters</div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Role</label>
+          <select class="form-select" name="role">
+            <option value="user">User</option>
+            <option value="admin">Administrator</option>
+          </select>
+        </div>
+        <button type="submit" class="btn btn-primary">Create account</button>
+      </form>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="section-head">
+      <div class="section-head-info">
+        <h2 class="section-head-title">Accounts</h2>
+        <p class="section-head-desc">{{ users|length }} account(s)</p>
+      </div>
+    </div>
+    <div class="section-body">
+      <table class="table">
+        <thead>
+          <tr>
+            <th>Username</th>
+            <th>Role</th>
+            <th>Upload</th>
+            <th>Print</th>
+            <th>Created</th>
+            <th style="width:160px"></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for u in users %}
+          <tr>
+            <td><strong>{{ u.username }}</strong></td>
+            <td><span class="badge neutral">{{ u.role|title }}</span></td>
+            <td><span class="badge {% if u.can_upload %}success{% else %}danger{% endif %}">{% if u.can_upload %}✓{% else %}✗{% endif %}</span></td>
+            <td><span class="badge {% if u.can_print %}success{% else %}danger{% endif %}">{% if u.can_print %}✓{% else %}✗{% endif %}</span></td>
+            <td>{{ u.created_at.strftime('%d %b %Y') }}</td>
+            <td>
+              <div style="display:flex;gap:6px">
+                <form method="post" action="/admin/users/{{ u.id }}/toggle-upload" style="display:inline" title="{% if u.can_upload %}Disable uploads{% else %}Enable uploads{% endif %}">
+                  <button type="submit" class="btn btn-sm {% if u.can_upload %}btn-secondary{% else %}btn-primary{% endif %} icon-btn">
+                    <svg fill="currentColor" viewBox="0 0 24 24" style="width:16px;height:16px"><path d="M19.35 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.35 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96zM14 13v4h-4v-4H7l5-5 5 5h-3z"/></svg>
+                  </button>
+                </form>
+                <form method="post" action="/admin/users/{{ u.id }}/toggle-print" style="display:inline" title="{% if u.can_print %}Disable printing{% else %}Enable printing{% endif %}">
+                  <button type="submit" class="btn btn-sm {% if u.can_print %}btn-secondary{% else %}btn-primary{% endif %} icon-btn">
+                    <svg fill="currentColor" viewBox="0 0 24 24" style="width:16px;height:16px"><path d="M19 8H5c-1.66 0-3 1.34-3 3v6h4v4h12v-4h4v-6c0-1.66-1.34-3-3-3zm-3 11H8v-5h8v5zm3-7c-.55 0-1-.45-1-1s.45-1 1-1 1 .45 1 1-.45 1-1 1zm-1-9H6v4h12V3z"/></svg>
+                  </button>
+                </form>
+                {% if u.id != user.id %}
+                <form method="post" action="/admin/users/{{ u.id }}/delete" onsubmit="return confirm('Delete this user and their documents?')" style="display:inline">
+                  <button type="submit" class="btn btn-sm btn-danger icon-btn" title="Delete user">
+                    <svg fill="currentColor" viewBox="0 0 24 24" style="width:16px;height:16px"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-9l-1 1H5v2h14V4z"/></svg>
+                  </button>
+                </form>
+                {% endif %}
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+{% endblock %}

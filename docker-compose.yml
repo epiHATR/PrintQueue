@@ -1,0 +1,61 @@
+services:
+  printqueue:
+    build: .
+    container_name: printqueue
+    restart: unless-stopped
+    ports:
+      - "${WEB_PORT:-8000}:8000"
+      # Optional: expose CUPS admin only on a trusted LAN if needed.
+      # - "127.0.0.1:8631:631"
+    environment:
+      # Security - REQUIRED for production
+      APP_SECRET: "${APP_SECRET:?Set APP_SECRET in .env (min 32 chars)}"
+      ADMIN_USERNAME: "${ADMIN_USERNAME:-admin}"
+      ADMIN_PASSWORD: "${ADMIN_PASSWORD:?Set ADMIN_PASSWORD in .env (min 12 chars)}"
+      SESSION_HTTPS_ONLY: "${SESSION_HTTPS_ONLY:-true}"
+
+      # Authentication
+      GOOGLE_CLIENT_ID: "${GOOGLE_CLIENT_ID:-}"
+      GOOGLE_CLIENT_SECRET: "${GOOGLE_CLIENT_SECRET:-}"
+      APP_URL: "${APP_URL:-http://localhost:8000}"
+
+      # Database and Storage
+      DATABASE_URL: "sqlite:////data/printqueue.db"
+      STORAGE_DIR: "/data/uploads"
+      TEMP_DIR: "/data/tmp"
+
+      # Printer Configuration
+      PRINTER_NAME: "${PRINTER_NAME:-Brother_MFC_L2710DW}"
+      PRINTER_HOST: "${PRINTER_HOST:-192.168.3.191}"
+      PRINTER_PORT: "${PRINTER_PORT:-9100}"
+      PRINTER_MODEL: "${PRINTER_MODEL:-auto}"
+
+      # File Upload Limits
+      MAX_UPLOAD_MB: "${MAX_UPLOAD_MB:-50}"
+
+      # Security hardening
+      ADMIN_ONLY_PRINT: "true"
+      ENABLE_AUDIT_LOG: "${ENABLE_AUDIT_LOG:-true}"
+    volumes:
+      # Set NAS_PATH to the mounted NAS directory on the Docker host.
+      - "${NAS_PATH:-./nas-data}:/data"
+      # Security: read-only config if needed
+      # - "./config:/app/config:ro"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 45s
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE
+      - SYS_ADMIN
+      - DAC_OVERRIDE
+      - DAC_READ_SEARCH
+      - SETGID
+      - SETUID
+      - CHOWN

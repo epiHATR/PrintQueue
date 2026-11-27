@@ -1,0 +1,192 @@
+{% extends "base.html" %}
+{% block heading %}Documents{% endblock %}
+{% block content %}
+{% if user.can_upload %}
+<section class="section" style="margin-bottom:32px">
+  <form action="/documents/upload" method="post" enctype="multipart/form-data" style="display:block">
+    <div class="upload-area" style="margin:0;cursor:pointer;position:relative" onclick="document.getElementById('fileInput').click()">
+      <div class="upload-icon">
+        <svg fill="currentColor" viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
+      </div>
+      <h3>Upload your document</h3>
+      <p>Drag and drop your files here or click to browse</p>
+      <div style="font-size:.8125rem;color:var(--muted);margin-bottom:20px">PDF, images, Word documents, text files · Maximum {{ max_mb }} MB per file</div>
+      <input id="fileInput" type="file" name="file" required accept=".pdf,.png,.jpg,.jpeg,.txt,.doc,.docx,.odt" style="display:none" onchange="this.form.submit()">
+    </div>
+  </form>
+</section>
+{% else %}
+<section class="section" style="margin-bottom:32px">
+  <div class="section-body">
+    <div class="alert error">
+      <strong>Upload not available:</strong> You do not have permission to upload documents. Contact an administrator to request access.
+    </div>
+  </div>
+</section>
+{% endif %}
+
+<section class="section">
+  <div class="section-head">
+    <div class="section-head-info">
+      <h2 class="section-head-title">Document library</h2>
+      <p class="section-head-desc">{{ docs|length }} file(s) stored and ready to print</p>
+    </div>
+  </div>
+  <div class="section-body">
+    {% if docs %}
+    <div class="file-list">
+      {% for d in docs %}
+      <div class="file-item">
+        <div class="file-icon-box" style="background:linear-gradient(135deg,rgba(59,130,246,.2),rgba(59,130,246,.1))">{{ d.original_name.split('.')[-1][:3]|upper }}</div>
+        <div class="file-name">
+          <strong>{{ d.original_name }}</strong>
+          <small>{{ (d.size / 1024)|round|int }} KB · Uploaded {{ d.uploaded_at.strftime('%d %b %Y') }}{% if user.role == 'admin' %} · Owner: <strong>{{ d.owner.username }}</strong>{% endif %}</small>
+        </div>
+        <div class="action-group">
+          {% if user.can_print and (user.id == d.owner_id or user.role == 'admin') %}
+          <button class="icon-btn" data-action="print" data-doc-id="{{ d.id }}" data-doc-name="{{ d.original_name|e }}" title="Print document">
+            <svg fill="currentColor" viewBox="0 0 24 24" style="width:18px;height:18px"><path d="M19 8H5c-1.66 0-3 1.34-3 3v6h4v4h12v-4h4v-6c0-1.66-1.34-3-3-3zm-3 11H8v-5h8v5zm3-7c-.55 0-1-.45-1-1s.45-1 1-1 1 .45 1 1-.45 1-1 1zm-1-9H6v4h12V3z"/></svg>
+          </button>
+          {% endif %}
+          {% if user.id == d.owner_id or user.role == 'admin' %}
+          <a href="/documents/{{ d.id }}/download" class="icon-btn" title="Download file">
+            <svg fill="currentColor" viewBox="0 0 24 24" style="width:18px;height:18px"><path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18h14v2H5z"/></svg>
+          </a>
+          <button class="icon-btn" data-action="rename" data-doc-id="{{ d.id }}" data-doc-name="{{ d.original_name|e }}" title="Rename document">
+            <svg fill="currentColor" viewBox="0 0 24 24" style="width:18px;height:18px"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25z"/></svg>
+          </button>
+          <form method="post" action="/documents/{{ d.id }}/delete" style="display:inline" onsubmit="return confirm('Delete this document?')">
+            <button type="submit" class="icon-btn" title="Delete document">
+              <svg fill="currentColor" viewBox="0 0 24 24" style="width:18px;height:18px"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-9l-1 1H5v2h14V4z"/></svg>
+            </button>
+          </form>
+          {% endif %}
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty-state">
+      <div class="empty-state-icon">📂</div>
+      <h3>Your library is empty</h3>
+      <p>Upload your first document above to get started printing.</p>
+    </div>
+    {% endif %}
+  </div>
+</section>
+
+<div id="printModal" class="modal" style="display:none">
+  <div class="modal-content" style="max-width:500px">
+    <div class="modal-header">
+      <div>
+        <h2>Print settings</h2>
+        <p id="printDocName" style="margin:4px 0 0;font-size:.875rem;color:var(--muted)"></p>
+      </div>
+      <button class="close-btn" onclick="document.getElementById('printModal').style.display='none'">&times;</button>
+    </div>
+    <form id="printForm" method="post">
+      <div class="modal-body" style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+        <div class="form-group">
+          <label class="form-label">Copies</label>
+          <input class="form-control" type="number" name="copies" min="1" max="99" value="1" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Paper size</label>
+          <select class="form-select" name="paper_size">
+            <option>A4</option>
+            <option>Letter</option>
+            <option>Legal</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Orientation</label>
+          <select class="form-select" name="orientation">
+            <option value="portrait">Portrait</option>
+            <option value="landscape">Landscape</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Print sides</label>
+          <select class="form-select" name="duplex">
+            <option value="">Single-sided</option>
+            <option value="long">Double-sided (flip long edge)</option>
+            <option value="short">Double-sided (flip short edge)</option>
+          </select>
+        </div>
+        <div class="form-group" style="grid-column:1/-1">
+          <label class="form-label">Color mode</label>
+          <select class="form-select" name="color_mode">
+            <option value="monochrome">Black &amp; white</option>
+            <option value="color">Color (if supported)</option>
+          </select>
+          <div class="form-hint">The MFC-L2710DW is a monochrome printer.</div>
+        </div>
+        <div class="form-group" style="grid-column:1/-1">
+          <label class="form-label">Page range</label>
+          <input class="form-control" name="page_range" placeholder="Leave blank for all pages (e.g. 1-3,5)">
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" onclick="document.getElementById('printModal').style.display='none'">Cancel</button>
+        <button type="submit" class="btn btn-primary">Submit print job</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div id="renameModal" class="modal" style="display:none">
+  <div class="modal-content" style="max-width:400px">
+    <div class="modal-header">
+      <h2>Rename document</h2>
+      <button class="close-btn" onclick="document.getElementById('renameModal').style.display='none'">&times;</button>
+    </div>
+    <form id="renameForm" method="post">
+      <div class="modal-body">
+        <div class="form-group">
+          <label class="form-label">New name</label>
+          <input class="form-control" id="renameInput" name="name" required>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" onclick="document.getElementById('renameModal').style.display='none'">Cancel</button>
+        <button type="submit" class="btn btn-primary">Save</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+let printSubmitting = false;
+
+document.querySelectorAll('[data-action="print"]').forEach(btn => {
+  btn.addEventListener('click', e => {
+    const docId = e.currentTarget.dataset.docId;
+    const docName = e.currentTarget.dataset.docName;
+    document.getElementById('printForm').action = `/print/${docId}`;
+    document.getElementById('printDocName').textContent = docName;
+    document.getElementById('printModal').style.display = 'flex';
+  });
+});
+
+document.getElementById('printForm').addEventListener('submit', e => {
+  if (printSubmitting) {
+    e.preventDefault();
+    return false;
+  }
+  const submitBtn = e.target.querySelector('button[type="submit"]');
+  printSubmitting = true;
+  submitBtn.disabled = true;
+  submitBtn.textContent = 'Submitting...';
+});
+
+document.querySelectorAll('[data-action="rename"]').forEach(btn => {
+  btn.addEventListener('click', e => {
+    const docId = e.currentTarget.dataset.docId;
+    const docName = e.currentTarget.dataset.docName;
+    document.getElementById('renameForm').action = `/documents/${docId}/rename`;
+    document.getElementById('renameInput').value = docName;
+    document.getElementById('renameModal').style.display = 'flex';
+  });
+});
+</script>
+{% endblock %}

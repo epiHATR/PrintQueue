@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% block heading %}Print Queue{% endblock %}
+{% block content %}
+<div class="page-title">
+  <h1>Print queue</h1>
+  <p>Track submitted jobs and manage pending print requests.{% if user.role == 'admin' %} You are viewing all users' jobs.{% else %} You are viewing your jobs.{% endif %}</p>
+</div>
+
+<section class="section">
+  <div class="section-head">
+    <div class="section-head-info">
+      <h2 class="section-head-title">Print jobs</h2>
+      <p class="section-head-desc">Most recent 200 jobs</p>
+    </div>
+    <div style="display:flex;gap:12px;align-items:center">
+      <span class="badge neutral">{{ jobs|length }} jobs</span>
+      {% if jobs %}
+      <form method="post" action="/queue/clear" onsubmit="return confirm('Clear all print jobs? This cannot be undone.')" style="display:inline">
+        <button type="submit" class="btn btn-sm btn-danger" title="Clear all jobs">
+          <svg fill="currentColor" viewBox="0 0 24 24" style="width:16px;height:16px"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12 19 6.41z"/></svg>
+          <span>Clear all</span>
+        </button>
+      </form>
+      {% endif %}
+    </div>
+  </div>
+  <div class="section-body">
+    {% if jobs %}
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Job</th>
+          {% if user.role == 'admin' %}<th>User</th>{% endif %}
+          <th>Submitted</th>
+          <th>Settings</th>
+          <th>Status</th>
+          <th style="width:60px"></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for j in jobs %}
+        <tr>
+          <td>
+            <strong>{{ j.document_name }}</strong>
+            <div style="font-size:.8125rem;color:var(--muted);margin-top:4px">#{{ j.id }}</div>
+            {% if j.error %}<div style="font-size:.8125rem;color:var(--danger);margin-top:4px">{{ j.error }}</div>{% endif %}
+          </td>
+          {% if user.role == 'admin' %}<td>{{ owners.get(j.owner_id, 'Unknown') }}</td>{% endif %}
+          <td>{{ j.created_at.strftime('%d %b %Y %H:%M') }}</td>
+          <td>
+            <div>{{ j.copies }} × {{ j.paper_size }}</div>
+            <div style="font-size:.8125rem;color:var(--muted);margin-top:4px">{% if j.duplex == 'long' %}Double-sided (long edge){% elif j.duplex == 'short' %}Double-sided (short edge){% else %}Single-sided{% endif %} · {{ j.color_mode }}</div>
+          </td>
+          <td><span class="badge job-status" data-job-id="{{ j.id }}" {% if j.status|lower == 'printed' %}data-status-color="success"{% elif j.status|lower in ('pending','queueing','processing','printing') %}data-status-color="warning"{% elif j.status|lower in ('failed','cancelled') %}data-status-color="danger"{% else %}data-status-color="neutral"{% endif %}">{{ j.status }}</span></td>
+          <td>
+            {% if j.status in ['Pending','Processing','Printing'] %}
+            <form method="post" action="/queue/{{ j.id }}/cancel" onsubmit="return confirm('Cancel this print job?')" style="display:inline">
+              <button type="submit" class="btn btn-sm btn-danger icon-btn" title="Cancel job">
+                <svg fill="currentColor" viewBox="0 0 24 24" style="width:16px;height:16px"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12 19 6.41z"/></svg>
+              </button>
+            </form>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <div class="empty-state">
+      <div class="empty-state-icon">📋</div>
+      <h3>No print jobs yet</h3>
+      <p>Your print queue is empty. Upload a document to get started.</p>
+    </div>
+    {% endif %}
+  </div>
+</section>
+
+<script>
+function updateJobStatus(jobId, element) {
+  fetch(`/api/job/${jobId}/status`)
+    .then(r => r.json())
+    .then(data => {
+      const statusEl = document.querySelector(`[data-job-id="${jobId}"]`);
+      if (statusEl && data.status) {
+        statusEl.textContent = data.status;
+        const tr = statusEl.closest('tr');
+        if (tr) {
+          const statusCell = tr.querySelector('.job-status');
+          if (statusCell) {
+            statusCell.classList.remove('success', 'warning', 'danger', 'neutral');
+            if (data.status.toLowerCase() === 'printed') statusCell.classList.add('success');
+            else if (['pending','queueing','processing','printing'].includes(data.status.toLowerCase())) statusCell.classList.add('warning');
+            else if (['failed','cancelled'].includes(data.status.toLowerCase())) statusCell.classList.add('danger');
+            else statusCell.classList.add('neutral');
+          }
+        }
+      }
+    })
+    .catch(e => console.error('Status update failed:', e));
+}
+
+document.querySelectorAll('[data-job-id]').forEach(el => {
+  const jobId = el.dataset.jobId;
+  const status = el.textContent.trim().toLowerCase();
+  if (!['printed', 'failed', 'cancelled'].includes(status)) {
+    setInterval(() => updateJobStatus(jobId), 5000);
+  }
+});
+</script>
+{% endblock %}
