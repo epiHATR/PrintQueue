@@ -198,18 +198,41 @@ def home(request: Request, db: Session = Depends(get_db)):
     if not user:
         request.session.clear()
         return RedirectResponse("/login", status_code=303)
-    docs = db.scalars(select(Document).where(Document.owner_id == user.id).order_by(desc(Document.uploaded_at)).limit(5)).all()
-    query = select(PrintJob).order_by(desc(PrintJob.created_at)).limit(8)
-    if user.role != "admin":
-        query = select(PrintJob).where(PrintJob.owner_id == user.id).order_by(desc(PrintJob.created_at)).limit(8)
-    jobs = db.scalars(query).all()
+
+    # Recent documents (for display, limited to 5)
+    if user.role == "admin":
+        docs = db.scalars(select(Document).order_by(desc(Document.uploaded_at)).limit(5)).all()
+    else:
+        docs = db.scalars(select(Document).where(Document.owner_id == user.id).order_by(desc(Document.uploaded_at)).limit(5)).all()
+
+    # Recent jobs (for display, limited to 8)
+    if user.role == "admin":
+        jobs = db.scalars(select(PrintJob).order_by(desc(PrintJob.created_at)).limit(8)).all()
+    else:
+        jobs = db.scalars(select(PrintJob).where(PrintJob.owner_id == user.id).order_by(desc(PrintJob.created_at)).limit(8)).all()
+
     for j in jobs:
         refresh_job_status(j)
     db.commit()
-    all_jobs = db.scalars(select(PrintJob)).all() if user.role == "admin" else db.scalars(select(PrintJob).where(PrintJob.owner_id == user.id)).all()
-    stats = {"documents": db.scalar(select(Document).where(Document.owner_id == user.id).count()) if False else len(docs),
-             "total_jobs": len(all_jobs), "pending": sum(x.status in ("Pending","Processing") for x in all_jobs),
-             "completed": sum(x.status == "Completed" for x in all_jobs)}
+
+    # Count total documents
+    if user.role == "admin":
+        total_docs = db.scalar(select(Document).count())
+    else:
+        total_docs = db.scalar(select(Document).where(Document.owner_id == user.id).count())
+
+    # Count total jobs with correct status
+    if user.role == "admin":
+        all_jobs = db.scalars(select(PrintJob)).all()
+    else:
+        all_jobs = db.scalars(select(PrintJob).where(PrintJob.owner_id == user.id)).all()
+
+    stats = {
+        "documents": total_docs,
+        "total_jobs": len(all_jobs),
+        "pending": sum(x.status in ("Pending", "Processing") for x in all_jobs),
+        "completed": sum(x.status == "Completed" for x in all_jobs)
+    }
     return page(request, "dashboard.html", {"user": user, "docs": docs, "jobs": jobs, "stats": stats, "printer": printer_status()})
 
 @app.get("/login", response_class=HTMLResponse)
